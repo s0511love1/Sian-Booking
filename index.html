@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- ============================================================
      Sian 嫻美學 · 後台管理 app（ADM）
-     版本：ADM-B8｜Sian-Booking B8版          日期：2026-11-09
+     版本：ADM-B9｜Sian-Booking B9版          日期：2026-12-01
      🔴 部署檔名必須改回：index.html
      Repo：Sian-Booking   →   https://sian-booking.vercel.app/
      知識庫：SIAN-ADM_規格.md ／ _資料模型.md ／ _踩坑.md
@@ -534,6 +534,12 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 #loginScreen button:disabled{opacity:0.6}
 #loginMsg{min-height:20px;font-size:13px;color:var(--red);text-align:center;line-height:1.6}
 #loginMsg.info{color:var(--sub)}
+/* ADM-B9：一鍵複製、收款更正 */
+.copy-ic{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;margin-left:4px;border-radius:7px;color:var(--rose-deep);background:var(--rose-bg);font-size:14px;cursor:pointer;vertical-align:middle;flex-shrink:0}
+.copy-ic:active{opacity:0.6}
+.sval-copy{display:inline-flex;align-items:center;justify-content:flex-end;gap:2px}
+.pay-fix{font-size:12px;color:var(--rose-deep);border-bottom:1px solid var(--rose);cursor:pointer;margin-right:8px}
+.pay-opt-icon.revert{background:var(--rose-bg);color:var(--rose-deep)}
 </style>
 </head>
 <body>
@@ -721,7 +727,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
       </div>
       <div class="search-wrap">
         <i class="ti ti-search search-icon"></i>
-        <input class="search-input" type="text" placeholder="搜尋客戶姓名…" oninput="filterClients(this.value)" id="clientSearchInput">
+        <input class="search-input" type="search" placeholder="搜尋客戶姓名或手機…" oninput="filterClients(this.value)" id="clientSearchInput" autocomplete="off">
       </div>
     </div>
     <div class="pay-filter-tabs" id="clientModeTabs"><!-- ADM-B8：待關懷｜全部客戶 -->
@@ -904,6 +910,19 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
       <div class="pay-confirm-btns">
         <div class="sact" onclick="closePayConfirm()">取消</div>
         <div class="sact primary" id="payConfirmBtn" onclick="applyPayConfirm()" style="opacity:0.4;pointer-events:none">確認</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADM-B9：共用選擇視窗（收款更正、合約書前選婚禮行程） -->
+  <div class="pay-confirm-bg" id="choiceModal">
+    <div class="pay-confirm-box">
+      <div class="pay-confirm-title" id="choiceTitle"></div>
+      <div class="pay-confirm-sub" id="choiceSub"></div>
+      <div id="choiceOpts"></div>
+      <div class="pay-confirm-btns">
+        <div class="sact" onclick="closeChoice()">取消</div>
+        <div class="sact primary" id="choiceOkBtn" onclick="applyChoice()" style="opacity:0.4;pointer-events:none">確認</div>
       </div>
     </div>
   </div>
@@ -1382,7 +1401,7 @@ function renderDayDetail(ds){
   if(!dt.length){detail.innerHTML=`<div class="detail-head">${label}</div>${blockPanelHtml(ds)}<div class="empty-day"><i class="ti ti-calendar-off" style="font-size:28px;display:block;margin-bottom:8px;color:var(--line)"></i>這天沒有排程<br><span style="font-size:12px">點右上角新增訂單</span></div>`;return;}
   detail.innerHTML=`<div class="detail-head">${label}・${dt.length} 筆</div>`+blockPanelHtml(ds)+dt.map(t=>`
     <div class="tcard ${t.pay}">
-      <div class="tcard-top"><div><div class="tcard-name">${escHtml(t.name)}</div><div class="tcard-svc">${escHtml(svcLabel(t.service))}</div></div><span class="badge badge-${t.pay}">${PAY_LABEL[t.pay]}</span></div>
+      <div class="tcard-top"><div><div class="tcard-name">${escHtml(t.name)}${copyBtn(t.name,'姓名')}${orderPhone(t)?copyBtn(orderPhone(t),'手機','ti-phone'):''}</div><div class="tcard-svc">${escHtml(svcLabel(t.service))}</div></div><span class="badge badge-${t.pay}">${PAY_LABEL[t.pay]}</span></div>
       <div class="tcard-meta">
         ${t.time?`<div class="tmeta"><i class="ti ti-clock" style="font-size:12px"></i>${escHtml(t.time)}</div>`:''}
 
@@ -1416,7 +1435,10 @@ function openCalDetail(id){
   document.getElementById('calDetailBody').innerHTML=`
     ${siblings.length?`<div style="background:var(--rose-bg);border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:12px;color:var(--rose-deep)"><i class="ti ti-link" style="margin-right:5px"></i>同次預約還有：${escHtml(siblings.map(s=>s.service+'（'+s.date+'）').join('、'))}</div>`:''}
     ${t.clientId?`<div class="srow"><span class="skey">客戶編號</span><span class="sval" style="font-family:var(--font-en);letter-spacing:0.1em;color:var(--rose-deep)">${t.clientId}</span></div>`:''}
+    <div class="srow"><span class="skey">姓名</span><span class="sval sval-copy">${escHtml(t.name)}${copyBtn(t.name,'姓名')}</span></div>
+    ${orderPhone(t)?`<div class="srow"><span class="skey">手機</span><span class="sval sval-copy">${escHtml(orderPhone(t))}${copyBtn(orderPhone(t),'手機')}</span></div>`:''}
     <div class="srow"><span class="skey">服務</span><span class="sval">${escHtml(svcLabel(t.service))}</span></div>
+    ${planFieldShown(t.service)||t.weddingPlan?`<div class="srow"><span class="skey">婚禮行程</span><span class="sval">${t.weddingPlan?escHtml(t.weddingPlan):'<span style="color:var(--sub)">未選擇</span>'}</span></div>`:''}
     <div class="srow"><span class="skey">日期</span><span class="sval">${escHtml(t.date)}</span></div>
     <div class="srow"><span class="skey">時間</span><span class="sval">${escHtml(t.time)}</span></div>
     <div class="srow"><span class="skey">開妝地點</span><span class="sval">${escHtml(t.loc)}</span></div>
@@ -1429,7 +1451,7 @@ function openCalDetail(id){
     <div style="font-size:11px;font-weight:500;letter-spacing:0.14em;color:var(--rose);margin-bottom:10px">收款狀況</div>
     <div style="background:var(--warm);border-radius:8px;padding:10px 14px;margin-bottom:6px;display:flex;justify-content:space-between"><span style="font-size:13px;color:var(--sub)">訂金</span><span style="font-size:13px;font-weight:500;color:${t.pay==='unpaid'?'var(--red)':'var(--green)'}">${t.pay==='unpaid'?'未收取':'已收 NT$ '+t.deposit_amt.toLocaleString()}</span></div>
     <div style="background:var(--warm);border-radius:8px;padding:10px 14px;margin-bottom:6px;display:flex;justify-content:space-between"><span style="font-size:13px;color:var(--sub)">尾款</span><span style="font-size:13px;font-weight:500;color:${t.pay==='paid'?'var(--green)':t.pay==='deposit'?'var(--amber)':'var(--sub)'}">  ${t.pay==='paid'?'已收清':t.pay==='deposit'?'待收 NT$ '+detPend.toLocaleString():'NT$ '+t.final_amt.toLocaleString()}</span></div>
-    <div style="background:var(--warm);border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;font-weight:500;color:var(--sub)">付款狀態</span><span class="badge badge-${t.pay}">${PAY_LABEL[t.pay]}</span></div>
+    <div style="background:var(--warm);border-radius:8px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;font-weight:500;color:var(--sub)">付款狀態</span><span>${t.pay!=='unpaid'?`<span class="pay-fix" onclick="openPayRevert(${t.id},'sheet')">更正</span>`:''}<span class="badge badge-${t.pay}">${PAY_LABEL[t.pay]}</span></span></div>
   `;
   document.getElementById('calDetailSheet').classList.add('show');
 }
@@ -1542,14 +1564,14 @@ function renderPaymentIncome(){
         return`<div class="pcard" style="${hist?'opacity:0.75':''}">
           <div class="pcard-accent ${o.pay}"></div>
           <div class="pcard-inner">
-            <div class="pcard-top"><div><div class="pcard-name">${escHtml(o.name)}</div><div class="pcard-svc">${escHtml(svcLabel(o.service))}</div></div><span class="badge badge-${o.pay}">${PAY_LABEL[o.pay]}</span></div>
+            <div class="pcard-top"><div><div class="pcard-name">${escHtml(o.name)}${copyBtn(o.name,'姓名')}</div><div class="pcard-svc">${escHtml(svcLabel(o.service))}</div></div><span class="badge badge-${o.pay}">${PAY_LABEL[o.pay]}</span></div>
             <div class="amt-row">
               <div class="amt-box"><div class="amt-label">待收</div><div class="amt-val ${pend>0?'amber':'green'}">$${pend.toLocaleString()}</div></div>
               <div class="amt-box"><div class="amt-label">已收</div><div class="amt-val ${recv>0?'green':'red'}">$${recv.toLocaleString()}</div></div>
               <div class="amt-box"><div class="amt-label">總金額</div><div class="amt-val">$${o.final_amt.toLocaleString()}</div></div>
             </div>
             <div class="pcard-date"><i class="ti ti-calendar" style="font-size:12px"></i>${escHtml(o.date)}</div>
-            ${o.pay!=='paid'?`<div class="pcard-actions"><div class="pact-btn primary" onclick="openPayConfirm(${o.id},'list')">確認收款</div></div>`:''}
+            <div class="pcard-actions">${o.pay!=='unpaid'?`<div class="pact-btn" onclick="openPayRevert(${o.id},'list')">更正收款</div>`:''}${o.pay!=='paid'?`<div class="pact-btn primary" onclick="openPayConfirm(${o.id},'list')">確認收款</div>`:''}</div>
           </div></div>`;
       }).join('');
   }).join('');
@@ -1677,23 +1699,27 @@ function toggleClientView(){
   renderClients();
 }
 function setClientFilter(el,f){document.querySelectorAll('#clientFilterTabs .ftab').forEach(x=>x.classList.remove('on'));el.classList.add('on');clientFilter=f;renderClients();}
-function filterClients(v){clientSearch=v.toLowerCase();renderClients();}
-
-function renderClients(){
-  const content=document.getElementById('clientContent');
-  if(clientMode==='care'){renderCareList(content);return;}   // ADM-B8
-  if(clientView==='list'){
-    const filtered=clients.filter(c=>{
-      const ms=!clientSearch||c.name.toLowerCase().includes(clientSearch);
-      const mf=clientFilter==='all'||(clientFilter==='repeat'&&c.repeat)||(clientFilter==='allergy'&&c.allergy)||(clientFilter==='sensitive'&&(c.skin||[]).includes('敏感肌'));
-      return ms&&mf;
-    });
-    content.innerHTML=`<div style="padding:12px 16px ${filtered.length?'0':'12px'}">`+
-      (filtered.length?filtered.map(c=>`
+function filterClients(v){if(clientComposing)return;clientSearch=String(v||'').trim().toLowerCase();renderClients();}
+// ADM-B9：客戶搜尋 —— 姓名，或手機（忽略 - 與空白；3 碼以上；試算表吃掉開頭 0 的號碼也對得上）
+let clientComposing=false;
+// 注音／拼音組字中不篩選（組字的符號會讓清單瞬間變空）；選字完成才篩選。composition 事件沒有 on… 屬性，只能用 addEventListener
+(function(){const el=document.getElementById('clientSearchInput');if(!el)return;
+  el.addEventListener('compositionstart',()=>{clientComposing=true;});
+  el.addEventListener('compositionend',()=>{clientComposing=false;filterClients(el.value);});})();
+function phoneDigitsOf(v){let d=String(v==null?'':v).replace(/\D/g,'');if(/^8869\d{8}$/.test(d))d='0'+d.slice(3);if(/^9\d{8}$/.test(d))d='0'+d;return d;}
+function clientMatches(c,q){
+  if(!q)return true;
+  if(String(c.name==null?'':c.name).toLowerCase().includes(q))return true;
+  const qd=q.replace(/\D/g,'');
+  return qd.length>=3&&qd.length===q.replace(/[\s\-()+]/g,'').length&&phoneDigitsOf(c.phone).includes(qd);
+}
+function clientCardHtml(c){
+  const nm=String(c.name==null?'':c.name);
+  return `
         <div class="ccard" onclick="openClientDetail(${c.id})">
-          <div class="cavatar ${c.repeat?'repeat':''}">${escHtml(c.name[0])}</div>
+          <div class="cavatar ${c.repeat?'repeat':''}">${escHtml(nm[0]||'?')}</div>
           <div class="cinfo">
-            <div class="cname-row"><span class="cname">${escHtml(c.name)}</span>${c.repeat?'<span class="repeat-badge">回頭客</span>':''}</div>
+            <div class="cname-row"><span class="cname">${escHtml(nm)}</span>${c.repeat?'<span class="repeat-badge">回頭客</span>':''}</div>
             <div style="font-size:12px;color:var(--sub);margin:2px 0">${escHtml(c.phone)}</div>
             <div class="ctags">
               ${(c.skin||[]).map(s=>`<span class="ctag ${s==='敏感肌'||s==='痘痘肌'?'warn':''}">${escHtml(s)}</span>`).join('')}
@@ -1701,7 +1727,20 @@ function renderClients(){
             </div>
           </div>
           <div class="cright"><div class="corder-count">${c.orderCount||0} 筆</div><div class="clast">${c.lastServiceDate||''}</div></div>
-        </div>`).join('')
+        </div>`;
+}
+
+function renderClients(){
+  const content=document.getElementById('clientContent');
+  if(clientMode==='care'){renderCareList(content);return;}   // ADM-B8
+  if(clientView==='list'){
+    const filtered=clients.filter(c=>{
+      const ms=clientMatches(c,clientSearch);   // ADM-B9：姓名或手機
+      const mf=clientFilter==='all'||(clientFilter==='repeat'&&c.repeat)||(clientFilter==='allergy'&&c.allergy)||(clientFilter==='sensitive'&&(c.skin||[]).includes('敏感肌'));
+      return ms&&mf;
+    });
+    content.innerHTML=`<div style="padding:12px 16px ${filtered.length?'0':'12px'}">`+
+      (filtered.length?filtered.map(clientCardHtml).join('')
       :'<div style="text-align:center;padding:32px 0;color:var(--sub);font-size:13px">沒有符合的客戶</div>')+'</div>';
   } else {
     renderTagSearch(content);
@@ -1955,7 +1994,8 @@ function renderAddForm(){
           <div class="field"><label class="fl">時間</label><input type="time" value="${escHtml(b.time||'')}" onchange="updateBlock(${i},'time',this.value)"></div>
         </div>
         <div class="field"><label class="fl">開妝地點 ${addLocOptional(b.service)?'<span style="font-weight:400;color:var(--sub)">（選填）</span>':'<span class="req">*</span>'}</label><input type="text" placeholder="${addLocOptional(b.service)?'空白＝在工作室':'飯店或場地名稱'}" value="${escHtml(b.loc)}" oninput="updateBlock(${i},'loc',this.value)"></div>
-      <div class="field"><label class="fl">宴客地址</label><input type="text" placeholder="宴客場地完整地址" value="${escHtml(b.venueAddress||'')}" oninput="updateBlock(${i},'venueAddress',this.value)"></div>
+      ${planFieldShown(b.service)?`<div class="field"><label class="fl">婚禮行程需求 <span style="font-weight:400;color:var(--sub)">（合約書用）</span></label>${planSelectHtml('blockPlan'+i,b.weddingPlan,`onchange="updateBlock(${i},'weddingPlan',this.value)"`)}</div>`:''}
+      ${venueFieldShown(b.service,b.venueAddress)?`<div class="field"><label class="fl">宴客地址</label><input type="text" placeholder="宴客場地完整地址" value="${escHtml(b.venueAddress||'')}" oninput="updateBlock(${i},'venueAddress',this.value)"></div>`:''}
         <div class="field"><label class="fl">服務人數</label>
           <input type="text" placeholder="例：新娘＋媽媽（2 人）" value="${escHtml(b.people||'')}" oninput="updateBlock(${i},'people',this.value)">
         </div>
@@ -2066,6 +2106,9 @@ function updateBlock(i,key,val){
   if(key==='service'){
     if(addLocOptional(val)){if(b.people==='僅新娘')b.people='';}
     else if(!b.people&&serviceCategoryOf(val)==='新秘')b.people='僅新娘';
+    const fr=FRONT_SERVICE_RULES[val]||{};   // ADM-B9
+    if(fr.defaultLoc&&!String(b.loc||'').trim())b.loc=fr.defaultLoc;
+    if(!planFieldShown(val))b.weddingPlan='';
     applyAutoPrice(b);   // ADM-B8：標準價
     if(addForm.mode==='retrain'&&i===0&&isRetrainService(val))addForm.plan=val;
     renderAddForm();
@@ -2073,6 +2116,16 @@ function updateBlock(i,key,val){
 }
 // ADM-B7.1：解除新秘本位 —— 開妝地點只有新秘類必填；教學、霧眉選填（空白＝在工作室，不自動填字）
 function addLocOptional(service){const c=serviceCategoryOf(service);return c==='教學'||c==='霧眉';}
+// ADM-B9：婚禮行程需求（與 GS WEDDING_PLANS、合約範本 A 欄同一組；表單選項文字相同）
+const WEDDING_PLANS=['純宴客','儀式＋午宴客','儀式＋晚宴客','訂結同天','單妝造型','登記化妝'];
+// ADM-B9：依服務調整欄位（🔴 名稱與佔用時長 A 欄一致，B-1）：新娘秘書顯示宴客地址；新娘試妝開妝地點預設工作室
+const FRONT_SERVICE_RULES={'新娘秘書':{venue:true},'新娘試妝':{defaultLoc:'工作室'}};
+function planFieldShown(service){return serviceCategoryOf(service)==='新秘';}
+function venueFieldShown(service,val){return !!(FRONT_SERVICE_RULES[service]&&FRONT_SERVICE_RULES[service].venue)||!!String(val||'').trim();}
+function planSelectHtml(id,cur,attrs){
+  const c=String(cur||'');const known=WEDDING_PLANS.indexOf(c)>=0;
+  return `<select id="${id}" ${attrs||''}><option value="">未選擇</option>${WEDDING_PLANS.map(p=>`<option value="${escHtml(p)}" ${p===c?'selected':''}>${escHtml(p)}</option>`).join('')}${c&&!known?`<option value="${escHtml(c)}" selected>${escHtml(c)}</option>`:''}</select>`;
+}
 function addServiceBlock(){
   addForm.serviceBlocks.push({service:'',date:'',time:'06:00',loc:'',venueAddress:'',people:'僅新娘',peopleNote:'',total:'',deposit:''});
   renderAddForm();
@@ -2134,7 +2187,7 @@ function addSubmit(){
     id:nextOrderId++,bookingId,
     name:addForm.clientName,
     phone:addForm.phone||'',
-    service:b.service,date:b.date,time:b.time,loc:b.loc,venueAddress:b.venueAddress||'',people:b.people,peopleNote:b.peopleNote||'',
+    service:b.service,date:b.date,time:b.time,loc:b.loc,venueAddress:b.venueAddress||'',people:b.people,peopleNote:b.peopleNote||'',weddingPlan:planFieldShown(b.service)?(b.weddingPlan||''):'',
     skin:[...addForm.skin],allergy:addForm.allergy,style:addForm.style,note:addForm.note,
     pay:'unpaid',deposit_amt:parseInt(b.deposit)||0,final_amt:parseInt(b.total)||0,
     tags:[...addForm.tags],status:'confirmed',
@@ -2197,7 +2250,7 @@ let selectedPayOpt=null;
 function openPayConfirm(id, source){
   const t=orders.find(x=>x.id===id);
   if(!t)return;
-  if(t.pay==='paid'){alert('此訂單已付清');return;}
+  if(t.pay==='paid'){openPayRevert(id,source);return;}   // ADM-B9：已付清 → 改成更正視窗（不再單向鎖死）
   payConfirmTaskId=id;
   payConfirmSource=source;
   selectedPayOpt=null;
@@ -2292,6 +2345,92 @@ function applyPayConfirm(){
   }
 }
 
+// ============================================================
+// ADM-B9：一鍵複製（iOS Safari／PWA 相容）
+// ============================================================
+function orderPhone(t){
+  const raw=(t&&t.phone)||((clients.find(c=>c.name===(t&&t.name))||{}).phone)||'';
+  const d=phoneDigitsOf(raw);
+  return /^09\d{8}$/.test(d)?d.slice(0,4)+'-'+d.slice(4,7)+'-'+d.slice(7):String(raw||'').trim();
+}
+function copyBtn(text,label,icon){
+  const v=String(text==null?'':text);if(!v.trim())return '';
+  return `<span class="copy-ic" role="button" aria-label="複製${escHtml(label)}" data-copy="${escHtml(v)}" data-copy-label="${escHtml(label)}" onclick="event.stopPropagation();copyFromEl(this)"><i class="ti ${icon||'ti-copy'}"></i></span>`;
+}
+function copyFromEl(el){
+  const label=el.getAttribute('data-copy-label')||'';
+  let v=el.getAttribute('data-copy')||'';
+  if(label==='手機')v=v.replace(/[\s\-()]/g,'');   // 貼到 LINE／撥號用純數字
+  copyText(v,label);
+}
+function copyText(text,label){
+  const done=()=>showToast('已複製'+(label?label:'')+'：'+text);
+  const fallback=()=>{
+    try{
+      const ta=document.createElement('textarea');
+      ta.value=text;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.top='0';ta.style.left='0';ta.style.opacity='0';ta.style.fontSize='16px';
+      document.body.appendChild(ta);
+      const range=document.createRange();range.selectNodeContents(ta);
+      const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+      ta.setSelectionRange(0,text.length);
+      const ok=document.execCommand('copy');
+      document.body.removeChild(ta);
+      if(ok)done();else showToast('請長按文字手動複製');
+    }catch(e){showToast('請長按文字手動複製');}
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText&&window.isSecureContext!==false)navigator.clipboard.writeText(text).then(done,fallback);
+  else fallback();
+}
+
+// ============================================================
+// ADM-B9：共用選擇視窗
+// ============================================================
+let choiceState=null;
+function openChoice(opts){
+  choiceState={opts,picked:null};
+  document.getElementById('choiceTitle').textContent=opts.title||'';
+  document.getElementById('choiceSub').textContent=opts.sub||'';
+  document.getElementById('choiceOpts').innerHTML=opts.options.map((o,i)=>`<div class="pay-opt" data-choice="${i}" onclick="pickChoice(${i})"><div class="pay-opt-icon ${o.cls||'revert'}"><i class="ti ${o.icon||'ti-arrow-back-up'}"></i></div><div><div class="pay-opt-title">${escHtml(o.title)}</div>${o.sub?`<div class="pay-opt-sub">${escHtml(o.sub)}</div>`:''}</div></div>`).join('');
+  const btn=document.getElementById('choiceOkBtn');btn.textContent=opts.okText||'確認';btn.style.opacity='0.4';btn.style.pointerEvents='none';
+  document.getElementById('choiceModal').classList.add('show');
+}
+function pickChoice(i){
+  if(!choiceState)return;choiceState.picked=i;
+  document.querySelectorAll('#choiceOpts .pay-opt').forEach(el=>el.classList.toggle('selected',+el.getAttribute('data-choice')===i));
+  const btn=document.getElementById('choiceOkBtn');btn.style.opacity='1';btn.style.pointerEvents='auto';
+}
+function closeChoice(){document.getElementById('choiceModal').classList.remove('show');choiceState=null;}
+function applyChoice(){
+  if(!choiceState||choiceState.picked==null)return;
+  const s=choiceState;const opt=s.opts.options[s.picked];
+  closeChoice();
+  s.opts.onPick(opt.key);
+}
+
+// ============================================================
+// ADM-B9：收款更正（已付訂金／已付清 → 往回改）
+//   系統只記 pay（狀態）與 received_amt（已收）；沒有付款日期欄位。deposit_amt 保留為「應付訂金」（合約、官網查詢會用到）
+// ============================================================
+function openPayRevert(id,source){
+  const t=orders.find(x=>x.id===id);if(!t||t.pay==='unpaid')return;
+  const options=[];
+  if(t.pay==='paid'&&(t.deposit_amt||0)>0)options.push({key:'deposit',title:'改回「已付訂金」',sub:`已收改為訂金 NT$ ${(t.deposit_amt||0).toLocaleString()}，尾款回到待收`,icon:'ti-coins',cls:'deposit'});
+  options.push({key:'unpaid',title:'改回「未付款」',sub:'已收改為 0（訂金金額保留，之後確認收款會再帶出）'});
+  openChoice({title:t.name+'・更正收款',sub:`目前：${PAY_LABEL[t.pay]}（已收 NT$ ${calcRecv(t).toLocaleString()}）。點錯了可以在這裡改回來。`,options,okText:'確認更正',onPick:(k)=>applyPayRevert(id,k,source)});
+}
+function applyPayRevert(id,to,source){
+  const t=orders.find(x=>x.id===id);if(!t)return;
+  if(to==='deposit'){t.pay='deposit';t.received_amt=t.deposit_amt||0;}
+  else{t.pay='unpaid';t.received_amt=0;}
+  t.updatedAt=new Date().toISOString();
+  saveData();
+  if(isCloudReady()){cloudSave('updateOrder',{order:t});}
+  if(calSelDate)renderDayDetail(calSelDate);
+  renderCalendar();renderPayment();renderDashStats();renderDashToday();
+  if(source==='sheet'&&calDetailTaskId===id)openCalDetail(id);
+  showToast('已改成「'+PAY_LABEL[t.pay]+'」');
+}
+
 function closePayConfirm(){
   document.getElementById('payConfirmModal').classList.remove('show');
   payConfirmTaskId=null;selectedPayOpt=null;
@@ -2321,6 +2460,7 @@ function openEditSheet(id){
       <div class="field"><label class="fl">開妝時間</label><input type="time" id="editTime" value="${escHtml(t.time)}"></div>
     </div>
     <div class="field"><label class="fl">開妝地點</label><input type="text" id="editLoc" value="${escHtml(t.loc)}" placeholder="飯店或場地"></div>
+    ${planFieldShown(t.service)||t.weddingPlan?`<div class="field"><label class="fl">婚禮行程需求 <span style="font-weight:400;color:var(--sub)">（合約書用）</span></label>${planSelectHtml('editWeddingPlan',t.weddingPlan)}</div>`:''}
     <div class="field"><label class="fl">宴客地址</label><input type="text" id="editVenueAddress" value="${escHtml(t.venueAddress||'')}" placeholder="宴客場地完整地址"></div>
     <div class="field"><label class="fl">服務人數</label><input type="text" id="editPeople" value="${escHtml(t.people||'')}" placeholder="例：新娘＋媽媽（2 人）"></div>
     <div class="field"><label class="fl">人數備注／加購說明</label>
@@ -2346,6 +2486,7 @@ function saveEditOrder(){
   t.people=document.getElementById('editPeople').value;
   t.peopleNote=document.getElementById('editPeopleNote').value;
   t.venueAddress=document.getElementById('editVenueAddress').value;
+  const wpEl=document.getElementById('editWeddingPlan');if(wpEl)t.weddingPlan=wpEl.value;   // ADM-B9
   t.updatedAt=new Date().toISOString();
   t.allergy=document.getElementById('editAllergy').value;
   t.final_amt=parseInt(document.getElementById('editTotal').value)||t.final_amt;
@@ -2607,10 +2748,14 @@ function setClientMode(m){
 }
 function renderCareList(content){
   const all=careList();const X=careDays();
-  const q=clientSearch;const qd=q.replace(/\D/g,'');
-  const list=all.filter(a=>!q||a.name.toLowerCase().includes(q)||(qd.length>=3&&String(a.phone).replace(/\D/g,'').includes(qd)));
+  const q=clientSearch;
+  const list=all.filter(a=>clientMatches(a,q));   // ADM-B9：與全部客戶同一套比對
+  // ADM-B9：待關懷畫面也能找到其他客戶（以前只搜待關懷名單，找不到的人看起來像「搜尋壞了」）
+  const careNames=new Set(all.map(a=>a.name));
+  const others=q?clients.filter(c=>!careNames.has(c.name)&&clientMatches(c,q)):[];
+  const othersHtml=others.length?`<div style="padding:4px 16px 2px;font-size:12px;font-weight:500;color:var(--rose)">其他客戶（${others.length} 位）</div><div style="padding:6px 16px 12px">${others.map(clientCardHtml).join('')}</div>`:'';
   let h=`<div style="padding:12px 16px 4px;font-size:12px;color:var(--sub);line-height:1.6">完課滿 <b>${X}</b> 天、還沒複訓的全妝課學生（${all.length} 位）。天數在試算表「設定」careDays 修改。</div>`;
-  if(!list.length){content.innerHTML=h+`<div style="text-align:center;padding:32px 16px;color:var(--sub);font-size:13px">${all.length?'沒有符合搜尋的學生':'目前沒有待關懷的學生 🌿'}</div>`;return;}
+  if(!list.length){content.innerHTML=h+(q&&others.length?`<div style="text-align:center;padding:12px 16px 4px;color:var(--sub);font-size:13px">待關懷名單裡沒有符合的學生</div>`:`<div style="text-align:center;padding:32px 16px;color:var(--sub);font-size:13px">${all.length?(q?'沒有符合搜尋的客戶':'沒有符合搜尋的學生'):'目前沒有待關懷的學生 🌿'}</div>`)+othersHtml;return;}
   h+='<div style="padding:4px 16px 16px">'+list.map(a=>{
     const c=a.client;const open=careOpen===a.name;
     const dir=c&&c.careNote?`<div class="care-dir">關懷方向：${escHtml(c.careNote)}</div>`:'<div class="care-dir" style="color:var(--sub)">尚未填寫關懷方向</div>';
@@ -2618,7 +2763,7 @@ function renderCareList(content){
       <div class="care-top"><span class="care-name">${escHtml(a.name)}</span><span class="care-days">${a.days} 天</span></div>
       <div class="care-meta">${escHtml(a.phone||'沒有電話')}・上次上課 ${escHtml(a.lastCourse)}${a.courseCount>1?'（全妝課 '+a.courseCount+' 次）':''}</div>
       ${dir}${open?careDetailHtml(a):''}</div>`;
-  }).join('')+'</div>';
+  }).join('')+'</div>'+othersHtml;
   content.innerHTML=h;
 }
 function careDetailHtml(a){
@@ -3071,7 +3216,7 @@ function hideLoadingOverlay(instant){
 const PENDING_CAT_CLASS={'新秘':'bridal','教學':'teach','霧眉':'brow'};
 // ADM-B7：待審核卡片 —— 長文字（地點、舊表單填空）用列；短答案一律變標籤，一眼看完、手機不拉長
 //   標籤超過 PENDING_CHIP_MAX 字會截斷，「問卷詳情」展開看完整原文；有真的過敏成分 → 紅色標籤
-const PENDING_ROW_FIELDS=[['loc','開妝地點'],['venueAddress','宴會地址'],['focus','最想改善的部位']];
+const PENDING_ROW_FIELDS=[['weddingPlan','婚禮行程需求'],['loc','開妝地點'],['venueAddress','宴會地址'],['focus','最想改善的部位']];   // ADM-B9：婚禮行程
 const PENDING_CHIP_FIELDS=[['people','人數'],['skin','膚況'],['allergy','過敏'],['style','風格'],['topic','主題'],['makeupExp','經驗'],['makeupKit','彩妝品'],['concerns','困擾'],['lastBrow','上次霧眉']];
 const PENDING_DETAIL_LABEL={people:'服務人數',skin:'膚況',allergy:'過敏成分',style:'風格偏好',topic:'體驗課主題',makeupExp:'彩妝經驗',makeupKit:'彩妝品現況',concerns:'想解決的困擾',lastBrow:'上一次霧眉'};
 const PENDING_CHIP_MAX=12;
@@ -3151,7 +3296,7 @@ function updatePendingList(pendingItems){
     if(item.lastBrow)extra.push('【上一次霧眉】'+item.lastBrow);
     reviewData[safeId]={
       clientName:item.clientName,
-      serviceBlocks:(svcs.length?svcs:['']).map(s=>({service:s,date:fmtDate(item.date),time:item.time||'',loc:bridal?(item.loc||''):'',venueAddress:bridal?(item.venueAddress||''):'',people:bridal?(item.people||'僅新娘'):'',peopleNote:item.peopleNote||'',total:'',deposit:''})),
+      serviceBlocks:(svcs.length?svcs:['']).map(s=>({service:s,date:fmtDate(item.date),time:item.time||'',loc:bridal?(item.loc||((FRONT_SERVICE_RULES[s]||{}).defaultLoc||'')):'',venueAddress:bridal?(item.venueAddress||''):'',people:bridal?(item.people||'僅新娘'):'',peopleNote:item.peopleNote||'',weddingPlan:bridal?(item.weddingPlan||''):'',total:'',deposit:''})),
       skin:item.skin||[], allergy:item.allergy||'', style:item.style||'',
       note:[extra.join('\n'),item.note||''].filter(Boolean).join('\n'),
       phone:(item.phone||'').replace(/^'+/,''),
@@ -3255,6 +3400,7 @@ function buildExcelReport(){
       宴客地址:o.venueAddress||'',
       服務人數:o.people,
       人數備注:o.peopleNote||'',
+      婚禮行程:o.weddingPlan||'',
       膚質:(o.skin||[]).join('、'),
       過敏成分:o.allergy||'',
       風格偏好:o.style||'',
@@ -3903,7 +4049,7 @@ window.addEventListener('pageshow',(e)=>{ if(e&&e.persisted) checkSessionAlive()
 // ============================================================
 let contractUrl = '';
 
-async function exportContract(id){
+async function exportContract(id,opts){
   const t = orders.find(x => x.id === id);
   if(!t) return;
   if(serviceCategoryOf(t.service)!=='新秘'){
@@ -3913,6 +4059,20 @@ async function exportContract(id){
   if(!isCloudReady()){
     alert('需要雲端連線才能產生合約書，請確認網路連線後再試');
     return;
+  }
+  // ADM-B9：新娘秘書還沒選婚禮行程 → 先選（可「先留白」）；選了先存到雲端再產生（GS 從試算表讀訂單）
+  if(t.service==='新娘秘書'&&!t.weddingPlan&&!opts){
+    openChoice({title:t.name+'・婚禮行程需求',sub:'合約書的「婚禮行程需求」表格要填在哪一列？之後也可以在「編輯訂單」修改。',
+      options:WEDDING_PLANS.map(p=>({key:p,title:p,icon:'ti-calendar-heart'})).concat([{key:'',title:'先留白',sub:'表格 6 列都不填，金額只出現在付款明細',icon:'ti-square'}]),
+      okText:'產生合約書',onPick:(k)=>exportContract(id,{plan:k})});
+    return;
+  }
+  if(opts&&opts.plan){
+    showLoadingOverlay('正在儲存婚禮行程…');
+    try{
+      t.weddingPlan=opts.plan;t.updatedAt=new Date().toISOString();saveData();
+      await callAPI({action:'updateOrder',order:t});
+    }catch(err){hideLoadingOverlay();alert('婚禮行程儲存失敗，合約書沒有產生：'+err.message);return;}
   }
   showLoadingOverlay('正在產生合約書…');
   try{
